@@ -1,11 +1,11 @@
-= Current Plan =
+# = Current Plan =
 
 The current plan is to take our completed prototype tools and integrate them into a toolchain which can be read by Colin O'Halloran's C to Z translation program. This step is divided into 2 major milestones:
 
  1. Create LLVM Intermediate Representation (IR) Bitcode which can be read properly by the LLVM C Backend (CBE). 
  2. Update the CBE to support the C to Z translation program.
 
-== Completed Prototype Tools ==
+## == Completed Prototype Tools ==
 
  * '''dish''' --- the dish tool is an interactive shell which allows us to work with the binaries. It has basic disassembly and decompilation functionality, as follows:
   * ? --- Help
@@ -18,7 +18,7 @@ The current plan is to take our completed prototype tools and integrate them int
  * '''fracture-tblgen''' --- This is a TableGen implementation of an "Inverse Directed Acyclic Graph (DAG) Selector" which is explained in some detail on the xxxx and the [wiki:TableGen-walkthrough How TableGen Works] pages. This program uses the LLVM {{{.td}}} files to create a giant byte array of instructions to decode machine specific instructions and convert them into LLVM IR instructions.
  * '''fracture-llc''' --- This is a llc implementation of the C Backend (CBE). You run it on a working {{{.ll}}} file extension and it creates a C file representation of that LLVM IR. 
 
-== Detailed Plan Objectives ==
+## == Detailed Plan Objectives ==
 
 These tasks break down as follows:
 
@@ -44,11 +44,11 @@ There are several known hard problems on these tasks, and we may come across add
 
 Our approach to solving these problems relies on the expectation that the code we are analyzing is well-formed and generated from formal specifications. We intend to solve any problems we encounter either through manual intervention or by creating heuristic rules. 
 
-= Software Architecture = 
+# = Software Architecture = 
 
   '''NOTE: Work in Progress!
 
-= Original Plan (and Comments) =
+# = Original Plan (and Comments) =
 
 The original plan was divided up into multiple smaller tools. At the time, we did not know what LLVM had already implemented. Things that were removed from the final tool were crossed out. The time estimates are also still present but were wildly underestimated. 
 
