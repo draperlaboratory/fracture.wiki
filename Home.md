@@ -6,3 +6,5 @@
 
 ### Getting Started
 * [[Fracture Checkout and Compilation Instructions]]
+* [[Getting started with LLVM]]
+
