@@ -1,7 +1,7 @@
 = Compiling Fracture =
 
 
-    svn checkout http://xxx/svnroot/fracture/trunk fracture
+    checkout fracture
     cd fracture
     chmod +x ./autoconf/AutoRegen.sh
     chmod +x ./autoconf/mkinstalldirs
@@ -21,7 +21,7 @@ These library locations need precedence so the latest C++ stdlib is used.
 = Compiling the C Backend =
 
 
-    svn checkout xxxx cbe
+    checkout cbe
     cd cbe
     chmod +x ./autoconf/AutoRegen.sh
     chmod +x ./autoconf/mkinstalldirs
