@@ -1,7 +1,5 @@
 This is mainly to document what I have found trying to decipher the DAGISelEmitter piece of TableGen.
 
-[[PageOutline]]
-
 = High Level Call Flow =
 {{{
 main():utils/TableGen/TableGen.cpp:170 -- just passes argv[0]
