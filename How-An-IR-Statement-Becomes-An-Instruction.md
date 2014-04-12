@@ -1,7 +1,6 @@
 The following is a (dated) walkthrough of the call chains that occur during compilation:
 
-``
-tools/llc/llc.cpp:366
+`tools/llc/llc.cpp:366
 	-> addPassesToEmitFile causes the specified target to add the appropriate passes
 	   to generate the source code file.
 
@@ -123,6 +122,5 @@ lib/CodeGen/SelectionDAG/SelectionDAGISel.cpp:2184
 
 /** 
  * Later on, InstrEmitter is used to generate the instruction. See lib/CodeGen/SelectionDAG/InstrEmitter.cpp:689 (EmitMachineNode)
- **/
-``
+ **/`
 
