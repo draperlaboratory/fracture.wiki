@@ -15,19 +15,23 @@ The major functions to invoke the DAGISel Backend are as follows:
 +------------------------------------------------+---------------------------------------------------+
 |     Function Name                              |                    Description                    | 
 +================================================+===================================================+
-| `main():utils/TableGen/TableGen.cpp`_          |  entry point, passes argv[0]                      | 
+| `main(int argc, char **argv)`_                 | entry point, passes argv[0]                       | 
++------------------------------------------------+---------------------------------------------------+
+| `TableGenMain(argv[0], &LLVMTableGenMain)`_    | Parses input file and opens output file as an     |
+|                                                | ostream.                                          | 
++------------------------------------------------+---------------------------------------------------+
+| `LLVMTableGenMain(raw_ostream  &OS,            |  Calls the "emitter" functions using the Records  |
+|                   RecordKeeper &Records)`_     |  (input files) and OS(output file)                |
 +------------------------------------------------+---------------------------------------------------+
 
 
 
 
-.. _main():utils/TableGen/TableGen.cpp: https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176
-
-# [[main():utils/TableGen/TableGen.cpp|https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176]] --- entry point, passes argv[0].
+.. _main(int argc, char **argv): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176
+.. _TableGenMain(argv[0], &LLVMTableGenMain): https://github.com/llvm-mirror/llvm/blob/d17f593e724ec962b0f488a9b9ffa03a320113a7/lib/TableGen/Main.cpp#L80
 
 {{{
-main():utils/TableGen/TableGen.cpp:170 -- just passes argv[0]
--> TableGenMain(argv[0], &LLVMTableGenMain):lib/TableGen/Main.cpp:80 -- parses input file and opens output file as an ostream
+
 --> LLVMTableGenMain(raw_ostream &OS, RecordKeeper &Records):utils/TableGen/TableGen.cpp:91 -- Calls the "emitter" functions using the Records (input files) and OS(output file)
 ---> EmitDAGISel(RecordKeeper &RK, raw_ostream &OS):utils/TableGen/DagISelEmitter.cpp:172 -- Calls DAGISelEmitter(RK).run(OS)
 ----> DAGISelEmitter(RecordKeeper &R):utils/TableGen/DAGISelEmitter.cpp:27 -- Creates CodeGenDAGPatterns, other than that DAGISelEmitter is mostly a dummy class which has only 
