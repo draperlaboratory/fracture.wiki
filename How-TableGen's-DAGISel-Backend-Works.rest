@@ -673,6 +673,7 @@ Examples of ``TreePattern`` structures can be generated with:
 And here is how the patterns are paired:
 
 .. code-block:: c++
+
   PATTERN: (st (imm:i8):$src, addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
   RESULT:  (MOV8mi addr:iPTR:$dst, (imm:i8):$src)
   PATTERN: (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16)<<P:Predicate_i16immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexe
