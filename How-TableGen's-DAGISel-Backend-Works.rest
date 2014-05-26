@@ -1,12 +1,28 @@
-This is mainly to document what I have found trying to decipher the DAGISelEmitter piece of TableGen.
+Introduction
+============
 
- # **Why would I want to read this document?** You are interested in how LLVM does Instruction Selection. Particularly if you want to debug instruction selection on a specific backend, you want to modify it to make improvements, or you want to add a new backend for a register-based instruction set. 
- # **What should I know to be able to follow along with this document?** You should be pretty familiar with LLVM and how LLVM Backend's work. See [[Getting started with LLVM]] for more information.
- # **What will I have learned by the end of this document?** You will know how LLVM processes the TableGen files to develop a MatcherTable structure that converts basic blocks of LLVM IR in directed acyclic graph (DAG) form to machine instructions in an equivalent DAG form. While this is not the whole compilation process, it is one of the critical pieces of LLVM's instruction selection process.
+This document describes the `LLVM <http://llvm.org/>`_ **D**\ irected **A**\ cyclic **G**\ raph **I**\ nstruction **Sel**\ ector (DAGISel) `TableGen <http://llvm.org/docs/TableGen/index.html>`_ backend. 
 
-= High Level Call Flow =
+1. **Why would I want to read this document?** You are interested in how LLVM does Instruction Selection. Particularly if you want to debug instruction selection on a specific backend, you want to modify it to make improvements, or you want to add a new backend for a register-based instruction set. 
+2. **What should I know to be able to follow along with this document?** You should be pretty familiar with LLVM and how LLVM Backend's work. See `Getting started with LLVM <http://llvm.org/docs/GettingStarted.html>`_ for more information.
+3. **What will I have learned by the end of this document?** You will know how LLVM processes the TableGen files to develop a MatcherTable structure that converts basic blocks of LLVM IR in directed acyclic graph (DAG) form to machine instructions in an equivalent DAG form. While this is not the whole compilation process, it is one of the critical pieces of LLVM's instruction selection process.
+
+High Level Call Flow
+====================
 
 The major functions to invoke the DAGISel Backend are as follows:
+
++------------------------------------------------+---------------------------------------------------+
+|     Function Name                              |                    Description                    | 
++================================================+===================================================+
+| `main():utils/TableGen/TableGen.cpp`_          |  entry point, passes argv[0]                      | 
++------------------------------------------------+---------------------------------------------------+
+
+
+
+
+.. _main():utils/TableGen/TableGen.cpp: https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176
+
 # [[main():utils/TableGen/TableGen.cpp|https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176]] --- entry point, passes argv[0].
 
 {{{
