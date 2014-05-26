@@ -337,29 +337,40 @@ The ``Src`` and ``Dst`` lines summarize the operation. The before pattern (in th
 * 2nd operand is the immediate value
 * Note that the ``CPSR``\, since it is implied, is no longer listed in the operands list. 
 
-=== Walkthrough of MatcherTable operations === 
+Walkthrough of MatcherTable operations
+--------------------------------------
 
-These are defined in:
- * lib/CodeGen/SelectionDAG/SelectionDAGISel.cpp 
+MatcherTable operations are defined and performed in `SelectionDAGISel.cpp <https://github.com/llvm-mirror/llvm/blob/3f62ac3ac1267376c3c7ed10bd53a40b4f024ce9/lib/CodeGen/SelectionDAG/SelectionDAGISel.cpp#L2509>`_\. The actual Matcher table (and target specific functions) are stored in a target specific file:
 
-The actual Matcher table (and target specific functions) are stored in a target specific location:
- * lib/Target/ARM/ARMGenDAGISel.inc
+* lib/Target/ARM/ARMGenDAGISel.inc
 
-==== OPC_CheckPredicate ====
-{{{
-/*37355*/       OPC_CheckPredicate, 9, // Predicate_t2_so_imm
-}}}
+To get this file, you need to compile LLVM with ARM target support.
 
-A target specific function, case 9 in this situation is "Predicate_t2_so_imm":
+The following subsections are an explanation of the operation of these different ``MatcherTable`` operations.
 
-{{{
+OPC_CheckPredicate
+^^^^^^^^^^^^^^^^^^
+
+.. code-block:: c++
+
+  /*37355*/       OPC_CheckPredicate, 9, // Predicate_t2_so_imm
+
+
+A target specific function, case 9 in this situation is ``Predicate_t2_so_imm`` (note that this code block is defined in the ``ARMGenDAGISel.inc`` file:
+
+.. code-block:: c++
+
   case 9: { // Predicate_t2_so_imm
     int64_t Imm = cast<ConstantSDNode>(Node)->getSExtValue();
 
     return ARM_AM::getT2SOImmVal(Imm) != -1;
   
   }
-... IN: lib/Target/ARM/MCTargetDesc/ARMAddressingModes.h:310 ...
+
+getT2SOImmVal is defined in `ARMAddressingModes.h <https://github.com/llvm-mirror/llvm/blob/f65712bfe35a038e5895ffc859bcf43fda35a8fd/lib/Target/ARM/MCTargetDesc/ARMAddressingModes.h#L314>`_\:
+
+.. code-block:: c++
+
   /// getT2SOImmVal - Given a 32-bit immediate, if it is something that can fit
   /// into a Thumb-2 shifter_operand immediate operand, return the 12-bit
   /// encoding for it.  If not, return -1.
@@ -377,129 +388,135 @@ A target specific function, case 9 in this situation is "Predicate_t2_so_imm":
 
     return -1;
   }
-}}}
 
-Note that the MatcherTable has us placed in the tree at the 2nd operand (the immediate). You can look further up the table to determine how it gets there (first by checkign that the instruction is an ARMISD::ADDE, then by checking that the first operand is an i32 GPR, and so on). 
+Note that, in this example, the ``MatcherTable`` performs this operation in a tree at the 2nd operand (the immediate). You can look further up the table in the ``ARMGenDAGISel.inc`` file to determine how it gets there (first by checking that the instruction is an ``ARMISD::ADDE`` operation, then by checking that the first operand is an ``i32 GPR``\, and so on). 
 
-==== OPC_MoveParent ====
+OPC_MoveParent
+^^^^^^^^^^^^^^
 
-{{{
-/*37357*/       OPC_MoveParent,
-}}}
+.. code-block:: c++
 
-Pop the current node off of the NodeStack and move to the parent (the ARMISD::ADDE node). 
+  /*37357*/       OPC_MoveParent,
 
-==== OPC_RecordChild2 ====
+Pop the current node off of the NodeStack and move to the parent (the ``ARMISD::ADDE`` node). 
 
-{{{
-/*37358*/       OPC_RecordChild2, // #2 = physreg input CPSR
-}}}
+OPC_RecordChild2
+^^^^^^^^^^^^^^^^
+
+.. code-block:: c++
+
+  /*37358*/       OPC_RecordChild2, // #2 = physreg input CPSR
 
 Save the second child (3rd operand) onto the output stack. 
 
-==== OPC_CheckType ====
+OPC_CheckType
+^^^^^^^^^^^^^
 
-{{{
-/*37359*/       OPC_CheckType, MVT::i32,
-}}}
+.. code-block:: c++
 
-Check that the instruction returns an MVT::i32 type. 
+  /*37359*/       OPC_CheckType, MVT::i32,
 
-==== OPC_CheckPatternPredicate ====
+Check that the instruction returns an ``MVT::i32`` type. 
 
-{{{
-/*37361*/       OPC_CheckPatternPredicate, 5, // (Subtarget->isThumb2())
-}}}
+OPC_CheckPatternPredicate
+^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Check that the instruction is from pattern predicate #5 (thumb 2). This is a machine specific function:
+.. code-block:: c++
 
-{{{
+  /*37361*/       OPC_CheckPatternPredicate, 5, // (Subtarget->isThumb2())
+
+Check that the instruction is from pattern predicate #5 (thumb 2). This is a machine specific function that calls into the sub-target description, as follows:
+
+.. code-block:: c++
+
   case 5: return (Subtarget->isThumb2());
-}}}
 
-==== OPC_EmitConvertToTarget ====
+OPC_EmitConvertToTarget
+^^^^^^^^^^^^^^^^^^^^^^^
 
-{{{
-/*37363*/       OPC_EmitConvertToTarget, 1,
-}}}
+.. code-block:: c++
+
+  /*37363*/       OPC_EmitConvertToTarget, 1,
 
 Convert the 2nd operand (array index 1) to the target type and save it. 
 
-==== OPC_EmitInteger ====
+OPC_EmitInteger
+^^^^^^^^^^^^^^^
 
-{{{
-/*37365*/       OPC_EmitInteger, MVT::i32, 14, 
-}}}
+.. code-block:: c++
 
-Create an integer (14) and save it as an MVT::i32. This shows up as a "pred:" value in the list form of the decoded output. Definition is:
+  /*37365*/       OPC_EmitInteger, MVT::i32, 14, 
 
-{{{
-// ARM Predicate operand. Default to 14 = always (AL). Second part is CC
-// register whose default is 0 (no register).
-def CondCodeOperand : AsmOperandClass { let Name = "CondCode"; }
-def pred : PredicateOperand<OtherVT, (ops i32imm, i32imm),
-                                     (ops (i32 14), (i32 zero_reg))> {
-  let PrintMethod = "printPredicateOperand";
-  let ParserMatchClass = CondCodeOperand;
-  let DecoderMethod = "DecodePredicateOperand";
-}
-}}}
+Create an integer (14) and save it as an ``MVT::i32``. This shows up as a ``pred:`` value in the list form of the decoded output. Definition is:
 
-==== OPC_EmitRegister ====
+.. code-block:: c++
 
-{{{
-/*37368*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
-}}}
+  // ARM Predicate operand. Default to 14 = always (AL). Second part is CC
+  // register whose default is 0 (no register).
+  def CondCodeOperand : AsmOperandClass { let Name = "CondCode"; }
+  def pred : PredicateOperand<OtherVT, (ops i32imm, i32imm),
+                                       (ops (i32 14), (i32 zero_reg))> {
+    let PrintMethod = "printPredicateOperand";
+    let ParserMatchClass = CondCodeOperand;
+    let DecoderMethod = "DecodePredicateOperand";
+  }
 
-Save register 0 (zero reg is unknown in arm speak). (%noreg shows up in decoded output under "pred")
+OPC_EmitRegister
+^^^^^^^^^^^^^^^^
 
-{{{
-/*37371*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
-}}}
+.. code-block:: c++
 
-Save register 0 (zero reg is unknown in arm speak). (%noreg shows up in decoded output this second time as well under "opt"). Definition is here: 
+  /*37368*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
 
-{{{
-// Conditional code result for instructions whose 's' bit is set, e.g. subs.
-def CCOutOperand : AsmOperandClass { let Name = "CCOut"; }
-def cc_out : OptionalDefOperand<OtherVT, (ops CCR), (ops (i32 zero_reg))> {
-  let EncoderMethod = "getCCOutOpValue";
-  let PrintMethod = "printSBitModifierOperand";
-  let ParserMatchClass = CCOutOperand;
-  let DecoderMethod = "DecodeCCOutOperand";
-}
+Save register 0 (zero reg is unknown in arm speak). (``%noreg`` shows up in decoded output under ``pred``).
 
-// Same as cc_out except it defaults to setting CPSR.
-def s_cc_out : OptionalDefOperand<OtherVT, (ops CCR), (ops (i32 CPSR))> {
-  let EncoderMethod = "getCCOutOpValue";
-  let PrintMethod = "printSBitModifierOperand";
-  let ParserMatchClass = CCOutOperand;
-  let DecoderMethod = "DecodeCCOutOperand";
-}
-}}}
+Definition is here: 
 
-==== OPC_EmitCopyToReg ====
+.. code-block:: c++
 
-{{{
-/*37374*/       OPC_EmitCopyToReg, 2, ARM::CPSR,
-}}}
+  // Conditional code result for instructions whose 's' bit is set, e.g. subs.
+  def CCOutOperand : AsmOperandClass { let Name = "CCOut"; }
+  def cc_out : OptionalDefOperand<OtherVT, (ops CCR), (ops (i32 zero_reg))> {
+    let EncoderMethod = "getCCOutOpValue";
+    let PrintMethod = "printSBitModifierOperand";
+    let ParserMatchClass = CCOutOperand;
+    let DecoderMethod = "DecodeCCOutOperand";
+  }
+  
+  // Same as cc_out except it defaults to setting CPSR.
+  def s_cc_out : OptionalDefOperand<OtherVT, (ops CCR), (ops (i32 CPSR))> {
+    let EncoderMethod = "getCCOutOpValue";
+    let PrintMethod = "printSBitModifierOperand";
+    let ParserMatchClass = CCOutOperand;
+    let DecoderMethod = "DecodeCCOutOperand";
+  }
 
-This emits a copyToReg node with the 3rd operand (which we understand to be CPSR) copying into the ARM::CPSR register. 
+OPC_EmitCopyToReg
+^^^^^^^^^^^^^^^^^
 
-==== OPC_MorphNodeTo ====
+.. code-block:: c++
 
-{{{
-/*37377*/       OPC_MorphNodeTo, TARGET_VAL(ARM::t2ADCri), 0|OPFL_GlueInput,
-                    2/*#VTs*/, MVT::i32, MVT::i32, 5/*#Ops*/, 0, 3, 4, 5, 6, 
-}}}
+  /*37374*/       OPC_EmitCopyToReg, 2, ARM::CPSR,
 
-Create the ARM::t2ADCri node, and use current operand 0 (the GPR) and 2 (CPSR) as the destinations, then use 0 (GPR), 3 (the emitted integer), 4 (pred:14), 5 (pred:%noreg), 6 (opt:%noreg) as the operands for the function. Note also that the OPFL_GlueInput causes it to add the MVT::Glue as the first value type (by convention this indicates the machine node as an instruction). 
+This emits a ``CopyToReg`` node with the 3rd operand copying into the ``ARM::CPSR`` register. 
 
-== Summary of t2ADCri ==
+OPC_MorphNodeTo
+^^^^^^^^^^^^^^^
+
+.. code-block:: c++
+
+  /*37377*/       OPC_MorphNodeTo, TARGET_VAL(ARM::t2ADCri), 0|OPFL_GlueInput,
+                      2/*#VTs*/, MVT::i32, MVT::i32, 5/*#Ops*/, 0, 3, 4, 5, 6, 
+
+Create the ``ARM::t2ADCri`` node, and use current operand 0 (the ``GPR``) and 2 (``CPSR``) as the destinations, then use 0 (``GPR``), 3 (the emitted integer), 4 (``pred:14``), 5 (``pred:%noreg``), 6 (``opt:%noreg``) as the operands for the instruction. Note also that the ``OPFL_GlueInput`` causes the backend to add ``MVT::Glue`` as the first value type (by convention this indicates the machine node as an instruction that is glued, or partially ordered, to another instruction). 
+
+Summary of t2ADCri
+------------------
 
 Looking back at the first pattern line and it's reference:
 
-{{{
+.. code-block:: c++
+
   list<dag> Pattern = [(set rGPR:$Rd, CPSR, (anonymous.val.3708 rGPR:$Rn, t2_so_imm:$imm, CPSR))];
   ...
   def anonymous.val.3708 {        // SDPatternOperator PatFrag BinOpWithFlagFrag
@@ -512,63 +529,63 @@ Looking back at the first pattern line and it's reference:
     SDNodeXForm OperandTransform = NOOP_SDNodeXForm;
     string NAME = ?;
   }
-}}}
 
 We have enough info to conclude that the input pattern for this instruction is something like:
 
-{{{
-ARMadde rGPR:$Rn, t2_so_imm:$imm, CPSR
-}}}
+.. code-block:: c++
 
-The output pattern is determined using all of the other additional instruction information. We also know that the immediate has to fit within a 12 bit encoding (as specified in the listed predicate). 
+  ARMadde rGPR:$Rn, t2_so_imm:$imm, CPSR
 
-Note that rules for $Rd is defined outside this piece of the DAG instruction selection. The way that will (likely, guessing) be structured is that instruction will be an operand for another instruction or pseudo-instruction (like a load/store or CopyToReg node). How this works exactly is a known unknown at the current time. 
+The output pattern is determined using all of the other additional instruction information. We also know that the immediate has to fit within the 8 bit ``t2_so_imm`` encoding (as specified in the predicate function). 
 
-= How TableGen Patterns Get Created = 
+How TableGen Patterns Get Created
+=================================
 
-The .td files are put into a RecordKeeper (include/llvm/TableGen/Record.h) object, then this object is used to create a CodeGenDAGPatterns (utils/TableGen/CodeGenDAGPatterns.h) object. 
+The \*.td files are put into a `RecordKeeper <https://github.com/llvm-mirror/llvm/blob/01ce4b98ced7c239bdcdd13506a52d4a0cbbbefe/include/llvm/TableGen/Record.h#L1648>`_ object, then this object is used to create the `CodeGenDAGPatterns <https://github.com/llvm-mirror/llvm/blob/f65712bfe35a038e5895ffc859bcf43fda35a8fd/utils/TableGen/CodeGenDAGPatterns.cpp>`_ object. 
 
-== Code Gen Dag Patterns ==
+Code Gen Dag Patterns
+---------------------
 
-The constructor of CodeGenDAGPatterns handles all of the parsing to create the patterns:
+The ``CodeGenDAGPatterns`` `constructor <https://github.com/llvm-mirror/llvm/blob/ee8d5c393ef04bbf19cb5aa9460ebb054e60fa3e/utils/TableGen/CodeGenDAGPatterns.h#L718>`_ handles all of the parsing to create the patterns:
 
-{{{
-CodeGenDAGPatterns::CodeGenDAGPatterns(RecordKeeper &R) :
-  Records(R), Target(R) {
+.. code-block:: c++
 
-  Intrinsics = LoadIntrinsics(Records, false);
-  TgtIntrinsics = LoadIntrinsics(Records, true);
-  ParseNodeInfo();
-  ParseNodeTransforms();
-  ParseComplexPatterns();
-  ParsePatternFragments();
-  ParseDefaultOperands();
-  ParseInstructions();
-  ParsePatterns();
+  CodeGenDAGPatterns::CodeGenDAGPatterns(RecordKeeper &R) :
+    Records(R), Target(R) {
+  
+    Intrinsics = LoadIntrinsics(Records, false);
+    TgtIntrinsics = LoadIntrinsics(Records, true);
+    ParseNodeInfo();
+    ParseNodeTransforms();
+    ParseComplexPatterns();
+    ParsePatternFragments();
+    ParseDefaultOperands();
+    ParseInstructions();
+    ParsePatterns();
 
-  // Generate variants.  For example, commutative patterns can match
-  // multiple ways.  Add them to PatternsToMatch as well.
-  GenerateVariants();
+    // Generate variants.  For example, commutative patterns can match
+    // multiple ways.  Add them to PatternsToMatch as well.
+    GenerateVariants();
+  
+    // Infer instruction flags.  For example, we can detect loads,
+    // stores, and side effects in many cases by examining an
+    // instruction's pattern.
+    InferInstructionFlags();
+  
+    // Verify that instruction flags match the patterns.
+    VerifyInstructionFlags();
+  }
 
-  // Infer instruction flags.  For example, we can detect loads,
-  // stores, and side effects in many cases by examining an
-  // instruction's pattern.
-  InferInstructionFlags();
+`ParseInstructions() <https://github.com/llvm-mirror/llvm/blob/65ea1ad2086954740678842d1b877f817003f727/utils/TableGen/CodeGenDAGPatterns.cpp#L2922>`_ is the most important of these calls. All the instructions are grabbed through:
 
-  // Verify that instruction flags match the patterns.
-  VerifyInstructionFlags();
-}
-}}}
+.. code-block:: c++
 
-{{{ParseInstructions()}}} is the most important of these calls. All the instructions are grabbed through:
-
-{{{
   std::vector<Record*> Instrs = Records.getAllDerivedDefinitions("Instruction");
-}}}
 
 The first thing it does is check if the current instruction does not have a complete pattern:
 
-{{{
+.. code-block:: c++
+
     // If there is no pattern, only collect minimal information about the
     // instruction for its operand list.  We have to assume that there is one
     // result, as we have no detailed info. A pattern which references the
@@ -602,19 +619,19 @@ The first thing it does is check if the current instruction does not have a comp
                           DAGInstruction(0, Results, Operands, ImpResults)));
       continue;  // no pattern.
     }
-}}}
 
 The above is important because we will need to "fill in the blanks" with instructions that don't have complete patterns. 
 
-It creates a {{{TreePattern}}} object for the pattern, which is a list where each element in the instruction represents a tree of possible patterns that the instruction matches (i.e., a list of trees, where each tree represents the possible patterns which could be matched to this instruction).
+``CodeGenDAGPatterns`` creates a ``TreePattern`` object for the pattern, which is a list where each element in the instruction represents a tree of possible patterns that the instruction matches (i.e., a list of trees, where each tree represents the possible patterns which could be matched to this instruction).
 
-A {{{TreePattern}}} is initialized for each instruction {{{Record}}} using the {{{ListInit}}} of the "Pattern" value. After the pattern is parsed and TreePattern is initialized the pattern matching that of the instruction itself is checked against the pattern (this is what the CGI variable is doing). Results and operands for the instruction are checked against those found in the pattern, and if any ins/outs in the instruction exist which can't be found an error is reported.
+A ``TreePattern`` is initialized for each instruction ``Record`` using the ``ListInit`` of the ``Pattern`` value. After the pattern is parsed and ``TreePattern`` is initialized, the pattern matching that of the instruction itself is checked against the pattern (this is what the ``CGI`` variable is doing). Results and operands for the instruction are checked against those found in the pattern, and if any ins/outs in the instruction exist which can't be found an error is reported.
 
-Towards the end of the function, a {{{ResultPattern}}} is generated from {{{ResultNodeOperands}}} calculated during the check. This constitutes the resultant pattern, which includes transform functions that must be performed on the operand. {{{TheInst}}} becomes a {{{DAGInstruction}}}, and a temp pattern representing the {{{ResultPattern}}} is set as the result pattern in the {{{DAGInstruction}}} object. 
+Towards the end of the function, a ``ResultPattern`` is generated from ``ResultNodeOperands`` calculated during the check. This constitutes the resultant pattern, which includes transform functions that must be performed on the operand. ``TheInst`` becomes a ``DAGInstruction``, and a temporary pattern representing the ``ResultPattern`` is set as the result pattern in the ``DAGInstruction`` object. 
 
-At the end, if a pattern exists it is added through {{{AddPatternToMatch}}} as a {{{PatternToMatch}}} object which records the Record, predicates, source and destination patterns, implicit destination registers, and numbers representing complexity and uid. 
+At the end, if a pattern exists it is added through ``AddPatternToMatch`` as a ``PatternToMatch`` object which records the Record, predicates, source and destination patterns, implicit destination registers, and numbers representing complexity and uid. 
 
-{{{
+.. code-block:: c++
+
   PatternToMatch(Record *srcrecord, ListInit *preds,
                  TreePatternNode *src, TreePatternNode *dst,
                  const std::vector<Record*> &dstregs,
@@ -629,62 +646,63 @@ At the end, if a pattern exists it is added through {{{AddPatternToMatch}}} as a
   std::vector<Record*> Dstregs; // Physical register defs being matched.
   unsigned         AddedComplexity; // Add to matching pattern complexity.
   unsigned         ID;          // Unique ID for the record.
-}}}
 
-Examples of TreePattern structures (generated with: llvm-tblgen /opt/llvm-trunk/lib/Target/X86/X86.td -I/opt/llvm-trunk/include -I/opt/llvm-trunk/lib/Target/X86/ -gen-dag-isel -debug > blah 2> debuginfo.txt):
+Examples of ``TreePattern`` structures can be generated with: 
 
-{{{
-ADC16ri:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (imm:i16):$src2, EFLAGS:i32))
-ADC16ri8:       (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (imm:i16)<<P:Predicate_i16immSExt8>>:$src2, EFLAGS:i32))
-ADC16rm:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (ld:i16 addr:iPTR:$src2)<<P:Predicate_unindexedload>><<P:Predicate_loadi16>>, EFLAGS:i32))
-ADC16rr:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, GR16:i16:$src2, EFLAGS:i32))
-LEA32r:         (set GR32:i32:$dst, lea32addr:i32:$src)
-LEA64_32r:      (set GR32:i32:$dst, lea64_32addr:i32:$src)
-LEA64r:         (set GR64:i64:$dst, lea64addr:i64:$src)
-// Multiple TreePatternNode's:
-SUB16mi: [
-        (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-        (implicit EFLAGS:i32)
-]
-SUB16mi8: [
-        (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16)<<P:Predicate_i16immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-        (implicit EFLAGS:i32)
-]
-}}}
+* ``llvm-tblgen /opt/llvm-trunk/lib/Target/X86/X86.td -I/opt/llvm-trunk/include -I/opt/llvm-trunk/lib/Target/X86/ -gen-dag-isel -debug > blah 2> debuginfo.txt``
+
+.. code-block:: c++
+
+  ADC16ri:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (imm:i16):$src2, EFLAGS:i32))
+  ADC16ri8:       (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (imm:i16)<<P:Predicate_i16immSExt8>>:$src2, EFLAGS:i32))
+  ADC16rm:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, (ld:i16 addr:iPTR:$src2)<<P:Predicate_unindexedload>><<P:Predicate_loadi16>>, EFLAGS:i32))
+  ADC16rr:        (set GR16:i16:$dst, EFLAGS:i32, (X86adc_flag:i16:i32 GR16:i16:$src1, GR16:i16:$src2, EFLAGS:i32))
+  LEA32r:         (set GR32:i32:$dst, lea32addr:i32:$src)
+  LEA64_32r:      (set GR32:i32:$dst, lea64_32addr:i32:$src)
+  LEA64r:         (set GR64:i64:$dst, lea64addr:i64:$src)
+  // Multiple TreePatternNode's:
+  SUB16mi: [
+          (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+          (implicit EFLAGS:i32)
+  ]
+   SUB16mi8: [
+          (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16)<<P:Predicate_i16immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+          (implicit EFLAGS:i32)
+  ]
 
 And here is how the patterns are paired:
 
-{{{
-PATTERN: (st (imm:i8):$src, addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-RESULT:  (MOV8mi addr:iPTR:$dst, (imm:i8):$src)
-PATTERN: (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16)<<P:Predicate_i16immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexe
+.. code-block:: c++
+  PATTERN: (st (imm:i8):$src, addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+  RESULT:  (MOV8mi addr:iPTR:$dst, (imm:i8):$src)
+  PATTERN: (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16)<<P:Predicate_i16immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexe
 dstore>><<P:Predicate_store>>
-RESULT:  (SUB16mi8:i32 addr:iPTR:$dst, (imm:i16):$src)
-PATTERN: (st (sub:i32 (ld:i32 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i32)<<P:Predicate_i32immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-RESULT:  (SUB32mi8:i32 addr:iPTR:$dst, (imm:i32):$src)
-PATTERN: (st (sub:i64 (ld:i64 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i64)<<P:Predicate_i64immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-RESULT:  (SUB64mi8:i32 addr:iPTR:$dst, (imm:i64):$src)
-PATTERN: (st (sub:i8 (ld:i8 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i8):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-RESULT:  (SUB8mi:i32 addr:iPTR:$dst, (imm:i8):$src)
-PATTERN: (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
-RESULT:  (SUB16mi:i32 addr:iPTR:$dst, (imm:i16):$src)
-PATTERN: (X86adc_flag:i32:i32 GR32:i32:$src1, (imm:i32):$src2, EFLAGS:i32)
-RESULT:  (ADC32ri:i32:i32 GR32:i32:$src1, (imm:i32):$src2)
-PATTERN: lea32addr:i32:$src
-RESULT:  (LEA32r:i32 lea32addr:i32:$src)
-PATTERN: lea64_32addr:i32:$src
-RESULT:  (LEA64_32r:i32 lea64_32addr:i32:$src)
-PATTERN: lea64addr:i64:$src
-RESULT:  (LEA64r:i64 lea64addr:i64:$src)
-}}}
+  RESULT:  (SUB16mi8:i32 addr:iPTR:$dst, (imm:i16):$src)
+  PATTERN: (st (sub:i32 (ld:i32 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i32)<<P:Predicate_i32immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+  RESULT:  (SUB32mi8:i32 addr:iPTR:$dst, (imm:i32):$src)
+  PATTERN: (st (sub:i64 (ld:i64 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i64)<<P:Predicate_i64immSExt8>>:$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+  RESULT:  (SUB64mi8:i32 addr:iPTR:$dst, (imm:i64):$src)
+  PATTERN: (st (sub:i8 (ld:i8 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i8):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+  RESULT:  (SUB8mi:i32 addr:iPTR:$dst, (imm:i8):$src)
+  PATTERN: (st (sub:i16 (ld:i16 addr:iPTR:$dst)<<P:Predicate_unindexedload>><<P:Predicate_load>>, (imm:i16):$src), addr:iPTR:$dst)<<P:Predicate_unindexedstore>><<P:Predicate_store>>
+  RESULT:  (SUB16mi:i32 addr:iPTR:$dst, (imm:i16):$src)
+  PATTERN: (X86adc_flag:i32:i32 GR32:i32:$src1, (imm:i32):$src2, EFLAGS:i32)
+  RESULT:  (ADC32ri:i32:i32 GR32:i32:$src1, (imm:i32):$src2)
+  PATTERN: lea32addr:i32:$src
+  RESULT:  (LEA32r:i32 lea32addr:i32:$src)
+  PATTERN: lea64_32addr:i32:$src
+  RESULT:  (LEA64_32r:i32 lea64_32addr:i32:$src)
+  PATTERN: lea64addr:i64:$src
+  RESULT:  (LEA64r:i64 lea64addr:i64:$src)
 
 After this, variants are created to handle different possible variations for commutative patterns and instruction flags are inferred to detect loads/stores and side effects based on the pattern.
 
-== Matcher Tables ==
+Matcher Tables
+--------------
 
-Matcher tables are created by a "MatcherGen" object, which converts a pattern into a Matcher object. A matcher object has the following types:
+Matcher tables are created by a ``MatcherGen`` object, which converts a pattern into a ``Matcher`` object. A matcher object has the following types:
 
-{{{
+.. code-block:: c++
     Scope,                // Push a checking scope.
     RecordNode,           // Record the current node.
     RecordChild,          // Record a child of the current node.
@@ -722,6 +740,5 @@ Matcher tables are created by a "MatcherGen" object, which converts a pattern in
     MarkGlueResults,      // Indicate which interior nodes have glue results.
     CompleteMatch,        // Finish a match and update the results.
     MorphNodeTo           // Build a node, finish a match and update results.
-}}}
 
-These types refer to specific operations done on the basic block graphs as the compiler progresses through the instructions of the function. The MatcherGen creates a tree of matcher objects of various types to match the pattern as seen in the graph and perform operations for instruction selection.  
+These types refer to specific operations done on the basic block graphs as the compiler progresses through the instructions of the function. The ``MatcherGen`` creates a tree of matcher objects of various types to match the pattern as seen in the graph and perform operations for instruction selection.  
