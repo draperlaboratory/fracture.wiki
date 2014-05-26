@@ -4,8 +4,11 @@ This is mainly to document what I have found trying to decipher the DAGISelEmitt
  # **What should I know to be able to follow along with this document?** You should be pretty familiar with LLVM and how LLVM Backend's work. See [[Getting started with LLVM]] for more information.
  # **What will I have learned by the end of this document?** You will know how LLVM processes the TableGen files to develop a MatcherTable structure that converts basic blocks of LLVM IR in directed acyclic graph (DAG) form to machine instructions in an equivalent DAG form. While this is not the whole compilation process, it is one of the critical pieces of LLVM's instruction selection process.
 
-
 = High Level Call Flow =
+
+The major functions to invoke the DAGISel Backend are as follows:
+# main():utils/TableGen/TableGen.cpp:170
+
 {{{
 main():utils/TableGen/TableGen.cpp:170 -- just passes argv[0]
 -> TableGenMain(argv[0], &LLVMTableGenMain):lib/TableGen/Main.cpp:80 -- parses input file and opens output file as an ostream
