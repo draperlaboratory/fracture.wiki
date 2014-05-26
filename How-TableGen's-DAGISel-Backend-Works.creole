@@ -7,7 +7,8 @@ This is mainly to document what I have found trying to decipher the DAGISelEmitt
 = High Level Call Flow =
 
 The major functions to invoke the DAGISel Backend are as follows:
-# main():utils/TableGen/TableGen.cpp:170
+# [[main()|https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176]]
+# [[https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176 | main():utils/TableGen/TableGen.cpp]] --- entry point, passes argv[0].
 
 {{{
 main():utils/TableGen/TableGen.cpp:170 -- just passes argv[0]
