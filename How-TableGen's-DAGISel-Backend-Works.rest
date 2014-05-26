@@ -703,6 +703,7 @@ Matcher Tables
 Matcher tables are created by a ``MatcherGen`` object, which converts a pattern into a ``Matcher`` object. A matcher object has the following types:
 
 .. code-block:: c++
+
     Scope,                // Push a checking scope.
     RecordNode,           // Record the current node.
     RecordChild,          // Record a child of the current node.
