@@ -72,212 +72,215 @@ The instruction is defined in `ARMInstrThumb2 <https://github.com/llvm-mirror/ll
                 BinOpWithFlagFrag<(ARMsube node:$LHS, node:$RHS, node:$FLAG)>>;
   }
 
-{{{
-def t2ADCri {   // Instruction InstTemplate Encoding InstARM Thumb2sI T2sI T2sTwoRegImm Requires ri
-  field bits<32> Inst = { 1, 1, 1, 1, 0, imm{11}, 0, 1, 0, 1, 0, s{0}, Rn{3}, Rn{2}, Rn{1}, Rn{0}, 0, imm{10}, imm{9}, imm{8}, Rd{3}, Rd{2}, Rd{1}, Rd{0}, imm{7}, imm{6}, imm{5}, imm{4}, imm{3}, imm{2}, imm{1}, imm{0} };
-  field bits<32> Unpredictable = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-  field bits<32> SoftFail = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-  string Namespace = "ARM";
-  dag OutOperandList = (outs rGPR:$Rd);
-  dag InOperandList = (ins rGPR:$Rn, t2_so_imm:$imm, pred:$p, cc_out:$s);
-  string AsmString = "adc${s}${p}       $Rd, $Rn, $imm";
+This definition turns into this Record object:
+
+.. code-block:: c++
+
+  def t2ADCri {   // Instruction InstTemplate Encoding InstARM Thumb2sI T2sI T2sTwoRegImm Requires ri
+    field bits<32> Inst = { 1, 1, 1, 1, 0, imm{11}, 0, 1, 0, 1, 0, s{0}, Rn{3}, Rn{2}, Rn{1}, Rn{0}, 0, imm{10}, imm{9}, imm{8}, Rd{3}, Rd{2}, Rd{1}, Rd{0}, imm{7}, imm{6}, imm{5}, imm{4}, imm{3}, imm{2}, imm{1}, imm{0} };
+    field bits<32> Unpredictable = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    field bits<32> SoftFail = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    string Namespace = "ARM";
+    dag OutOperandList = (outs rGPR:$Rd);
+    dag InOperandList = (ins rGPR:$Rn, t2_so_imm:$imm, pred:$p, cc_out:$s);
+    string AsmString = "adc${s}${p}       $Rd, $Rn, $imm";
+    list<dag> Pattern = [(set rGPR:$Rd, CPSR, (anonymous.val.3708 rGPR:$Rn, t2_so_imm:$imm, CPSR))];
+    list<Register> Uses = [CPSR];
+    list<Register> Defs = [CPSR];
+    ...
+
+You can generate this definition with the following command: ``llvm-tblgen /opt/llvm-trunk/lib/Target/ARM/ARM.td -I/opt/llvm-trunk/include -I/opt/llvm-trunk/lib/Target/ARM/ > ARM.stuff``
+
+The TableGen pattern is on the following line:
+
+.. code-block:: c++
+
   list<dag> Pattern = [(set rGPR:$Rd, CPSR, (anonymous.val.3708 rGPR:$Rn, t2_so_imm:$imm, CPSR))];
-  list<Register> Uses = [CPSR];
-  list<Register> Defs = [CPSR];
+
+This Record breaks down as follows:
+
+* The first line (``Inst`` line) is the actual bitwise opcode for this instruction.
+* ``CPSR`` is the Current Program Status Register in ARM-speak
+* ``rGPR`` is a General Purpose Register
+* ``$Rd`` is the destination
+* ``$Rn`` is the source
+* ``t2_so_imm:$imm`` is a thumb2 immediate (int, and 8 bits in this case) and an optional second operand to this form of the ``ADC`` instruction (the other variant being ``ADCrr``). 
+* The pattern line is in a lisp-like form and should be read as "define a set of the following 3 elements ..." where the 3 elements are 2 register definitions/destinations and an instruction with operands.
+* In this case, ``CPSR`` is implicitly defined and used, which is why it's last as a destination and as a source. Recall that ``ADC`` adds 2 operands and an additional +1 if the processors carry flag is set. 
+
+``anonymous.val.3708`` references the following block in the target description table:
+
+.. code-block:: c++
+
+  def anonymous.val.3708 {        // SDPatternOperator PatFrag BinOpWithFlagFrag
+    string PatFrag:pred = "";
+    SDNodeXForm PatFrag:xform = NOOP_SDNodeXForm;
+    dag Operands = (ops node:$LHS, node:$RHS, node:$FLAG);
+    dag Fragment = (ARMadde node:$LHS, node:$RHS, node:$FLAG);
+    string PredicateCode = "";
+    string ImmediateCode = "";
+    SDNodeXForm OperandTransform = NOOP_SDNodeXForm;
+    string NAME = ?;
+  }
+
+``ARMadde`` is the following block:
+
+.. code-block:: c++
+
+  def ARMadde {   // SDPatternOperator SDNode
+    list<SDNodeProperty> SDNode:props = [];
+    string SDNode:sdclass = "SDNode";
+    string Opcode = "ARMISD::ADDE";
+    string SDClass = "SDNode";
+    list<SDNodeProperty> Properties = [];
+    SDTypeProfile TypeProfile = SDTBinaryArithWithFlagsInOut;
+    string NAME = ?;
+  }
+
+``SDTBinaryArithWithFlagsInOut`` refers to:
+
+.. code-block:: c++
+
+  def SDTBinaryArithWithFlagsInOut {      // SDTypeProfile
+    int NumResults = 2;
+    int NumOperands = 3;
+    list<SDTypeConstraint> Constraints = [anonymous.val.3636, anonymous.val.3637, anonymous.val.3638, anonymous.val.3639, anonymous.val.3640];
+    string NAME = ?;
+  }
+
+``Constraints`` are as follows:
+
+.. code-block:: c++
+
+  def anonymous.val.3636 {        // SDTypeConstraint SDTCisSameAs
+    int OperandNum = 0;
+    int OtherOperandNum = 2;
+    string NAME = ?;
+  }
+  def anonymous.val.3637 {        // SDTypeConstraint SDTCisSameAs
+    int OperandNum = 0;
+    int OtherOperandNum = 3;
+    string NAME = ?;
+  }
+  def anonymous.val.3638 {        // SDTypeConstraint SDTCisInt
+    int OperandNum = 0;
+    string NAME = ?;
+  }
+  def anonymous.val.3639 {        // SDTypeConstraint SDTCisVT
+    int OperandNum = 1;
+    ValueType VT = i32;
+    string NAME = ?;
+  }
   ...
-}}}
-
- * Generated with the following command: llvm-tblgen /opt/llvm-trunk/lib/Target/ARM/ARM.td -I/opt/llvm-trunk/include -I/opt/llvm-trunk/lib/Target/ARM/ > ARM.stuff
-
-Specifically the following line:
-
-{{{
-   list<dag> Pattern = [(set rGPR:$Rd, CPSR, (anonymous.val.3708 rGPR:$Rn, t2_so_imm:$imm, CPSR))];
-}}}
-
-Notes:
- * The first line (Inst line) is the actual bitwise opcode for this instruction.
- * CPSR is the Current Program Status Register in ARM-speak
- * rGPR is a General Purpose Register
- * $Rd is the destination
- * $Rn is the source
- * t2_so_imm:$imm is a thumb2 immediate (int, and 8 bits in this case) and an optional second operand to this form of the ADC instruction (the other variant being ADCrr). 
- * The pattern line is in a lisp-like form and should be read as "define a set of the following 3 elements ..." where the 3 elements are 2 register definitions/destinations and an instruction with operands.
- * In this case, CPSR is implicitly defined and used, which is why it's last as a destination and as a source. Recall that ADC adds 2 operands and an additional +1 if the processors carry flag is set. 
-
-anonymous.val.3708 references the following block in the target description table:
-
-{{{
-def anonymous.val.3708 {        // SDPatternOperator PatFrag BinOpWithFlagFrag
-  string PatFrag:pred = "";
-  SDNodeXForm PatFrag:xform = NOOP_SDNodeXForm;
-  dag Operands = (ops node:$LHS, node:$RHS, node:$FLAG);
-  dag Fragment = (ARMadde node:$LHS, node:$RHS, node:$FLAG);
-  string PredicateCode = "";
-  string ImmediateCode = "";
-  SDNodeXForm OperandTransform = NOOP_SDNodeXForm;
-  string NAME = ?;
-}
-}}}
-
-ARMadde is the following block:
-
-{{{
-def ARMadde {   // SDPatternOperator SDNode
-  list<SDNodeProperty> SDNode:props = [];
-  string SDNode:sdclass = "SDNode";
-  string Opcode = "ARMISD::ADDE";
-  string SDClass = "SDNode";
-  list<SDNodeProperty> Properties = [];
-  SDTypeProfile TypeProfile = SDTBinaryArithWithFlagsInOut;
-  string NAME = ?;
-}
-}}}
-
-SDT... refers to:
-
-{{{
-def SDTBinaryArithWithFlagsInOut {      // SDTypeProfile
-  int NumResults = 2;
-  int NumOperands = 3;
-  list<SDTypeConstraint> Constraints = [anonymous.val.3636, anonymous.val.3637, anonymous.val.3638, anonymous.val.3639, anonymous.val.3640];
-  string NAME = ?;
-}
-}}}
-
-Constraints are as follows:
-{{{
-def anonymous.val.3636 {        // SDTypeConstraint SDTCisSameAs
-  int OperandNum = 0;
-  int OtherOperandNum = 2;
-  string NAME = ?;
-}
-def anonymous.val.3637 {        // SDTypeConstraint SDTCisSameAs
-  int OperandNum = 0;
-  int OtherOperandNum = 3;
-  string NAME = ?;
-}
-def anonymous.val.3638 {        // SDTypeConstraint SDTCisInt
-  int OperandNum = 0;
-  string NAME = ?;
-}
-def anonymous.val.3639 {        // SDTypeConstraint SDTCisVT
-  int OperandNum = 1;
-  ValueType VT = i32;
-  string NAME = ?;
-}
-...
-def anonymous.val.3640 {        // SDTypeConstraint SDTCisVT
-  int OperandNum = 4;
-  ValueType VT = i32;
-  string NAME = ?;
-}
-}}}
-
-It's unclear what this corresponds to, but it looks like operands 2 and 3 are the same as 0 (the registers), and 1 and 4 (CPSR) is an i32 valuetype. Note that CPSR is known to be a i32 type (at least from the perspective of LLVM) where as general purpose registers may store things other than i32 ints. 
-
-== How the t2ADCri Instruction Gets Matched ==
-
-Selection of t2ADCri is two-stage. A combined manual and tablegen'd matching system.
-
-=== Stage 1 (Legalize) ===
-
-In the first stage an ISD::ADDE instruction is manually translated to ARMISD::ADDE through a function call:
-
-{{{
-static SDValue LowerADDC_ADDE_SUBC_SUBE(SDValue Op, SelectionDAG &DAG) {
-  EVT VT = Op.getNode()->getValueType(0);
-  SDVTList VTs = DAG.getVTList(VT, MVT::i32);
-
-  unsigned Opc;
-  bool ExtraOp = false;
-  switch (Op.getOpcode()) {
-  default: llvm_unreachable("Invalid code");
-  case ISD::ADDC: Opc = ARMISD::ADDC; break;
-  case ISD::ADDE: Opc = ARMISD::ADDE; ExtraOp = true; break;
-  case ISD::SUBC: Opc = ARMISD::SUBC; break;
-  case ISD::SUBE: Opc = ARMISD::SUBE; ExtraOp = true; break;
+  def anonymous.val.3640 {        // SDTypeConstraint SDTCisVT
+    int OperandNum = 4;
+    ValueType VT = i32;
+    string NAME = ?;
   }
 
-  if (!ExtraOp)
+Operands 2 and 3 are the same as 0 (the registers), and 1 and 4 (``CPSR``) is an ``i32`` valuetype. 
+
+How the t2ADCri Instruction Gets Matched
+----------------------------------------
+
+Selection of ``t2ADCri`` is two-stage. A combined manual (in the legalizer) and TableGen'd matching system.
+
+Stage 1 (Legalize)
+^^^^^^^^^^^^^^^^^^
+
+In the first stage an ``ISD::ADDE`` instruction is manually translated to ``ARMISD::ADDE`` through a function call in `ARMISelLowering.cpp <https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/lib/Target/ARM/ARMISelLowering.cpp#L5900>`_\ :
+
+.. code-block:: c++
+
+  static SDValue LowerADDC_ADDE_SUBC_SUBE(SDValue Op, SelectionDAG &DAG) {
+    EVT VT = Op.getNode()->getValueType(0);
+    SDVTList VTs = DAG.getVTList(VT, MVT::i32);
+  
+    unsigned Opc;
+    bool ExtraOp = false;
+    switch (Op.getOpcode()) {
+    default: llvm_unreachable("Invalid code");
+    case ISD::ADDC: Opc = ARMISD::ADDC; break;
+    case ISD::ADDE: Opc = ARMISD::ADDE; ExtraOp = true; break;
+    case ISD::SUBC: Opc = ARMISD::SUBC; break;
+    case ISD::SUBE: Opc = ARMISD::SUBE; ExtraOp = true; break;
+    }
+  
+    if (!ExtraOp)
+      return DAG.getNode(Opc, Op->getDebugLoc(), VTs, Op.getOperand(0),
+                         Op.getOperand(1));
     return DAG.getNode(Opc, Op->getDebugLoc(), VTs, Op.getOperand(0),
-                       Op.getOperand(1));
-  return DAG.getNode(Opc, Op->getDebugLoc(), VTs, Op.getOperand(0),
-                     Op.getOperand(1), Op.getOperand(2));
-}
-}}}
-* Source: lib/Target/ARM/ARMISelLowering.cpp:5467
-
-That function gets called during ARMTargetLowering::LowerOperation function:
-
-{{{
-SDValue ARMTargetLowering::LowerOperation(SDValue Op, SelectionDAG &DAG) const {
-  switch (Op.getOpcode()) {
-  default: llvm_unreachable("Don't know how to custom lower this!");
-  case ISD::ConstantPool:  return LowerConstantPool(Op, DAG);
-  case ISD::BlockAddress:  return LowerBlockAddress(Op, DAG);
-  case ISD::GlobalAddress:
-    return Subtarget->isTargetDarwin() ? LowerGlobalAddressDarwin(Op, DAG) :
-      LowerGlobalAddressELF(Op, DAG);
-  case ISD::GlobalTLSAddress: return LowerGlobalTLSAddress(Op, DAG);
-  case ISD::SELECT:        return LowerSELECT(Op, DAG);
-  case ISD::SELECT_CC:     return LowerSELECT_CC(Op, DAG);
-  case ISD::BR_CC:         return LowerBR_CC(Op, DAG);
-  case ISD::BR_JT:         return LowerBR_JT(Op, DAG);
-  case ISD::VASTART:       return LowerVASTART(Op, DAG);
-  case ISD::MEMBARRIER:    return LowerMEMBARRIER(Op, DAG, Subtarget);
-  case ISD::ATOMIC_FENCE:  return LowerATOMIC_FENCE(Op, DAG, Subtarget);
-  case ISD::PREFETCH:      return LowerPREFETCH(Op, DAG, Subtarget);
-  case ISD::SINT_TO_FP:
-  case ISD::UINT_TO_FP:    return LowerINT_TO_FP(Op, DAG);
-  case ISD::FP_TO_SINT:
-  case ISD::FP_TO_UINT:    return LowerFP_TO_INT(Op, DAG);
-  case ISD::FCOPYSIGN:     return LowerFCOPYSIGN(Op, DAG);
-  case ISD::RETURNADDR:    return LowerRETURNADDR(Op, DAG);
-  case ISD::FRAMEADDR:     return LowerFRAMEADDR(Op, DAG);
-  case ISD::GLOBAL_OFFSET_TABLE: return LowerGLOBAL_OFFSET_TABLE(Op, DAG);
-  case ISD::EH_SJLJ_SETJMP: return LowerEH_SJLJ_SETJMP(Op, DAG);
-  case ISD::EH_SJLJ_LONGJMP: return LowerEH_SJLJ_LONGJMP(Op, DAG);
-  case ISD::INTRINSIC_WO_CHAIN: return LowerINTRINSIC_WO_CHAIN(Op, DAG,
-                                                               Subtarget);
-  case ISD::BITCAST:       return ExpandBITCAST(Op.getNode(), DAG);
-  case ISD::SHL:
-  case ISD::SRL:
-  case ISD::SRA:           return LowerShift(Op.getNode(), DAG, Subtarget);
-  case ISD::SHL_PARTS:     return LowerShiftLeftParts(Op, DAG);
-  case ISD::SRL_PARTS:
-  case ISD::SRA_PARTS:     return LowerShiftRightParts(Op, DAG);
-  case ISD::CTTZ:          return LowerCTTZ(Op.getNode(), DAG, Subtarget);
-  case ISD::CTPOP:         return LowerCTPOP(Op.getNode(), DAG, Subtarget);
-  case ISD::SETCC:         return LowerVSETCC(Op, DAG);
-  case ISD::ConstantFP:    return LowerConstantFP(Op, DAG, Subtarget);
-  case ISD::BUILD_VECTOR:  return LowerBUILD_VECTOR(Op, DAG, Subtarget);
-  case ISD::VECTOR_SHUFFLE: return LowerVECTOR_SHUFFLE(Op, DAG);
-  case ISD::INSERT_VECTOR_ELT: return LowerINSERT_VECTOR_ELT(Op, DAG);
-  case ISD::EXTRACT_VECTOR_ELT: return LowerEXTRACT_VECTOR_ELT(Op, DAG);
-  case ISD::CONCAT_VECTORS: return LowerCONCAT_VECTORS(Op, DAG);
-  case ISD::FLT_ROUNDS_:   return LowerFLT_ROUNDS_(Op, DAG);
-  case ISD::MUL:           return LowerMUL(Op, DAG);
-  case ISD::SDIV:          return LowerSDIV(Op, DAG);
-  case ISD::UDIV:          return LowerUDIV(Op, DAG);
-  case ISD::ADDC:
-  case ISD::ADDE:
-  case ISD::SUBC:
-  case ISD::SUBE:          return LowerADDC_ADDE_SUBC_SUBE(Op, DAG);
-  case ISD::ATOMIC_LOAD:
-  case ISD::ATOMIC_STORE:  return LowerAtomicLoadStore(Op, DAG);
+                       Op.getOperand(1), Op.getOperand(2));
   }
-}
-}}}
-* Also in the ARMISelLowering.cpp file. 
 
-Note that for each architecture, there are a limited number of instructions which need some manual intervention, and t2ADCri is one of them. 
+This function gets called during `ARMTargetLowering::LowerOperation <https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/lib/Target/ARM/ARMISelLowering.cpp#L6113>`_ function:
 
-This function is called in a number of places in the Legalize phase. 
+.. code-block:: c++
 
-Before that, calls to ExpandIntegerResult trigger the ISD::ADDE (converted from ISD::ADD), which in the t2ADCri case is likely (guessing here) triggered when you need to add 64 bit numbers and the second add takes care of the top half and carries over from the first add. An example of the code that triggers such an instruction is:
+  SDValue ARMTargetLowering::LowerOperation(SDValue Op, SelectionDAG &DAG) const {
+    switch (Op.getOpcode()) {
+    default: llvm_unreachable("Don't know how to custom lower this!");
+    case ISD::ConstantPool:  return LowerConstantPool(Op, DAG);
+    case ISD::BlockAddress:  return LowerBlockAddress(Op, DAG);
+    case ISD::GlobalAddress:
+      return Subtarget->isTargetDarwin() ? LowerGlobalAddressDarwin(Op, DAG) :
+        LowerGlobalAddressELF(Op, DAG);
+    case ISD::GlobalTLSAddress: return LowerGlobalTLSAddress(Op, DAG);
+    case ISD::SELECT:        return LowerSELECT(Op, DAG);
+    case ISD::SELECT_CC:     return LowerSELECT_CC(Op, DAG);
+    case ISD::BR_CC:         return LowerBR_CC(Op, DAG);
+    case ISD::BR_JT:         return LowerBR_JT(Op, DAG);
+    case ISD::VASTART:       return LowerVASTART(Op, DAG);
+    case ISD::MEMBARRIER:    return LowerMEMBARRIER(Op, DAG, Subtarget);
+    case ISD::ATOMIC_FENCE:  return LowerATOMIC_FENCE(Op, DAG, Subtarget);
+    case ISD::PREFETCH:      return LowerPREFETCH(Op, DAG, Subtarget);
+    case ISD::SINT_TO_FP:
+    case ISD::UINT_TO_FP:    return LowerINT_TO_FP(Op, DAG);
+    case ISD::FP_TO_SINT:
+    case ISD::FP_TO_UINT:    return LowerFP_TO_INT(Op, DAG);
+    case ISD::FCOPYSIGN:     return LowerFCOPYSIGN(Op, DAG);
+    case ISD::RETURNADDR:    return LowerRETURNADDR(Op, DAG);
+    case ISD::FRAMEADDR:     return LowerFRAMEADDR(Op, DAG);
+    case ISD::GLOBAL_OFFSET_TABLE: return LowerGLOBAL_OFFSET_TABLE(Op, DAG);
+    case ISD::EH_SJLJ_SETJMP: return LowerEH_SJLJ_SETJMP(Op, DAG);
+    case ISD::EH_SJLJ_LONGJMP: return LowerEH_SJLJ_LONGJMP(Op, DAG);
+    case ISD::INTRINSIC_WO_CHAIN: return LowerINTRINSIC_WO_CHAIN(Op, DAG,
+                                                                 Subtarget);
+    case ISD::BITCAST:       return ExpandBITCAST(Op.getNode(), DAG);
+    case ISD::SHL:
+    case ISD::SRL:
+    case ISD::SRA:           return LowerShift(Op.getNode(), DAG, Subtarget);
+    case ISD::SHL_PARTS:     return LowerShiftLeftParts(Op, DAG);
+    case ISD::SRL_PARTS:
+    case ISD::SRA_PARTS:     return LowerShiftRightParts(Op, DAG);
+    case ISD::CTTZ:          return LowerCTTZ(Op.getNode(), DAG, Subtarget);
+    case ISD::CTPOP:         return LowerCTPOP(Op.getNode(), DAG, Subtarget);
+    case ISD::SETCC:         return LowerVSETCC(Op, DAG);
+    case ISD::ConstantFP:    return LowerConstantFP(Op, DAG, Subtarget);
+    case ISD::BUILD_VECTOR:  return LowerBUILD_VECTOR(Op, DAG, Subtarget);
+    case ISD::VECTOR_SHUFFLE: return LowerVECTOR_SHUFFLE(Op, DAG);
+    case ISD::INSERT_VECTOR_ELT: return LowerINSERT_VECTOR_ELT(Op, DAG);
+    case ISD::EXTRACT_VECTOR_ELT: return LowerEXTRACT_VECTOR_ELT(Op, DAG);
+    case ISD::CONCAT_VECTORS: return LowerCONCAT_VECTORS(Op, DAG);
+    case ISD::FLT_ROUNDS_:   return LowerFLT_ROUNDS_(Op, DAG);
+    case ISD::MUL:           return LowerMUL(Op, DAG);
+    case ISD::SDIV:          return LowerSDIV(Op, DAG);
+    case ISD::UDIV:          return LowerUDIV(Op, DAG);
+    case ISD::ADDC:
+    case ISD::ADDE:
+    case ISD::SUBC:
+    case ISD::SUBE:          return LowerADDC_ADDE_SUBC_SUBE(Op, DAG);
+    case ISD::ATOMIC_LOAD:
+    case ISD::ATOMIC_STORE:  return LowerAtomicLoadStore(Op, DAG);
+    }
+  }
 
-{{{
+Note that, for each architecture, there are a limited number of instructions which need some manual intervention, and ``t2ADCri`` is one of them. 
+
+This function is called in a number of places in the Legalize phase. Before that, calls to ``ExpandIntegerResult`` trigger the ``ISD::ADDE`` (converted from ``ISD::ADD``), which in the ``t2ADCri`` case is triggered when you need to add 64 bit (or other large) numbers and the second add takes care of the top half and carries over from the first add. An example of LLVM selection code that triggers such an instruction is found in `TargetLoweringBase.cpp <https://github.com/llvm-mirror/llvm/blob/9c553cfe7951be8ed9344d69b80190221dcfb8eb/lib/CodeGen/TargetLoweringBase.cpp#L1014>`_:
+
+.. code-block:: c++
+
   // Every integer value type larger than this largest register takes twice as
   // many registers to represent as the previous ValueType.
   for (unsigned ExpandedReg = LargestIntReg + 1;
@@ -288,51 +291,51 @@ Before that, calls to ExpandIntegerResult trigger the ISD::ADDE (converted from 
     ValueTypeActions.setTypeAction((MVT::SimpleValueType)ExpandedReg,
                                    TypeExpandInteger);
   }
-}}}
 
-The last line in that code block sets "TypeExpandInteger" which will trigger the legalizer to call ExpandIntegerResult, which in the case of an add will call ExpandIntRes_ADDSUB, which then creates an ADDC and ADDE instruction for the low and high bits of the extended integer value, respectively. 
+The last line in that code block sets ``TypeExpandInteger`` which will trigger the legalizer to call ExpandIntegerResult, which in the case of an add will call ``ExpandIntRes_ADDSUB``, which then creates an ``ADDC`` and ``ADDE`` instruction for the low and high bits of the extended integer value, respectively. 
 
-=== Stage 2 (ISel) ===
+Stage 2 (ISel)
+^^^^^^^^^^^^^^
 
-In the second stage, it is matched in the MatcherTable and converted into it's "machine-ready" form. The MatcherTable code for the t2ADCri function is as follows:
+In the second stage, ``t2ADCri`` is matched in the ``MatcherTable`` and converted into it's "machine-ready" form. The ``MatcherTable`` code for the ``t2ADCri`` function is as follows:
 
-{{{
-/*37354*/     /*Scope*/ 35, /*->37390*/
-/*37355*/       OPC_CheckPredicate, 9, // Predicate_t2_so_imm
-/*37357*/       OPC_MoveParent,
-/*37358*/       OPC_RecordChild2, // #2 = physreg input CPSR
-/*37359*/       OPC_CheckType, MVT::i32,
-/*37361*/       OPC_CheckPatternPredicate, 5, // (Subtarget->isThumb2())
-/*37363*/       OPC_EmitConvertToTarget, 1,
-/*37365*/       OPC_EmitInteger, MVT::i32, 14, 
-/*37368*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
-/*37371*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
-/*37374*/       OPC_EmitCopyToReg, 2, ARM::CPSR,
-/*37377*/       OPC_MorphNodeTo, TARGET_VAL(ARM::t2ADCri), 0|OPFL_GlueInput,
-                    2/*#VTs*/, MVT::i32, MVT::i32, 5/*#Ops*/, 0, 3, 4, 5, 6, 
-                // Src: (ARMadde:i32:i32 rGPR:i32:$Rn, (imm:i32)<<P:Predicate_t2_so_imm>>:$imm, CPSR:i32) - Complexity = 7
-                // Dst: (t2ADCri:i32:i32 rGPR:i32:$Rn, (imm:i32):$imm)
-}}}
+.. code-block:: c++
 
-The "Src" and "Dst" lines summarize the operation. The before pattern (in the DAG structure) should match the Src, and the after pattern should match the Dst. These lines can be interpreted as follows:
+  /*37354*/     /*Scope*/ 35, /*->37390*/
+  /*37355*/       OPC_CheckPredicate, 9, // Predicate_t2_so_imm
+  /*37357*/       OPC_MoveParent,
+  /*37358*/       OPC_RecordChild2, // #2 = physreg input CPSR
+  /*37359*/       OPC_CheckType, MVT::i32,
+  /*37361*/       OPC_CheckPatternPredicate, 5, // (Subtarget->isThumb2())
+  /*37363*/       OPC_EmitConvertToTarget, 1,
+  /*37365*/       OPC_EmitInteger, MVT::i32, 14, 
+  /*37368*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
+  /*37371*/       OPC_EmitRegister, MVT::i32, 0 /*zero_reg*/,
+  /*37374*/       OPC_EmitCopyToReg, 2, ARM::CPSR,
+  /*37377*/       OPC_MorphNodeTo, TARGET_VAL(ARM::t2ADCri), 0|OPFL_GlueInput,
+                      2/*#VTs*/, MVT::i32, MVT::i32, 5/*#Ops*/, 0, 3, 4, 5, 6, 
+                  // Src: (ARMadde:i32:i32 rGPR:i32:$Rn, (imm:i32)<<P:Predicate_t2_so_imm>>:$imm, CPSR:i32) - Complexity = 7
+                  // Dst: (t2ADCri:i32:i32 rGPR:i32:$Rn, (imm:i32):$imm)
 
-{{{
-// Src: (ARMadde:i32:i32 rGPR:i32:$Rn, (imm:i32)<<P:Predicate_t2_so_imm>>:$imm, CPSR:i32) - Complexity = 7
-}}}
+The ``Src`` and ``Dst`` lines summarize the operation. The before pattern (in the DAG structure) should match the ``Src``, and the after pattern should match the ``Dst``. These lines can be interpreted as follows:
 
- * ARMadde:i32:i32 instruction
- * 1st operand is a GPR which is the first operand and the destination register
- * 2nd operand is a 32 bit immediate which meets the Predicate t2_so_imm (can fit in 8 bits)
- * 3rd operand is the CPSR
+.. code-block:: c++
 
-{{{
-// Dst: (t2ADCri:i32:i32 rGPR:i32:$Rn, (imm:i32):$imm)
-}}}
+  // Src: (ARMadde:i32:i32 rGPR:i32:$Rn, (imm:i32)<<P:Predicate_t2_so_imm>>:$imm, CPSR:i32) - Complexity = 7
+
+* ``ARMadde:i32:i32`` instruction
+* 1st operand is a ``GPR`` which is the first operand and the destination register
+* 2nd operand is a 32 bit immediate which meets the Predicate ``t2_so_imm`` (can fit in 8 bits)
+* 3rd operand is the ``CPSR``
+
+.. code-block:: c++
+
+  // Dst: (t2ADCri:i32:i32 rGPR:i32:$Rn, (imm:i32):$imm)
  
- * t2ADCri:i32:i32 instruction
- * 1st operand is the GPR as above
- * 2nd operand is the immediate value
- * Note that the CPSR, since it is implied, is no longer listed in the operands list. 
+* ``t2ADCri:i32:i32`` instruction
+* 1st operand is the ``GPR`` as above
+* 2nd operand is the immediate value
+* Note that the ``CPSR``\, since it is implied, is no longer listed in the operands list. 
 
 === Walkthrough of MatcherTable operations === 
 
