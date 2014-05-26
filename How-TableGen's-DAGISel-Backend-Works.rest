@@ -13,7 +13,7 @@ High Level Call Flow
 The major functions to invoke the DAGISel Backend are as follows:
 
 +------------------------------------------------+---------------------------------------------------+
-|     Function Name                              |                    Description                    | 
+|     Function Prototype                         |                    Description                    | 
 +================================================+===================================================+
 | `main(int argc, char **argv)`_                 | entry point, passes argv[0]                       | 
 +------------------------------------------------+---------------------------------------------------+
@@ -26,11 +26,15 @@ The major functions to invoke the DAGISel Backend are as follows:
 | `EmitDAGISel(RecordKeeper &RK,`_               | Calls DAGISelEmitter(RK).run(OS)                  |
 |             `raw_ostream &OS)`_                |                                                   |
 +------------------------------------------------+---------------------------------------------------+
-| `DAGISelEmitter(RecordKeeper &R)`_
+| `DAGISelEmitter(RecordKeeper &R)`_             | Initialize CodeGenDAGPatterns with the Records.   |
 +------------------------------------------------+---------------------------------------------------+
-
-
-
+| `CodeGenDAGPatterns(RecordKeeper &R)`_         | This class parses the records through a number of |
+|                                                | "Parse*" functions, which often call              |
+|                                                | Records.getAllDerivedDefinitions from the Records |
+|                                                | object. CodeGenDAGPatterns only does parsing      |
+|                                                | relevant to ISel, and the element access is done  |
+|                                                | through the RecordKeeper object.                  | 
++------------------------------------------------+---------------------------------------------------+
 
 .. _main(int argc, char **argv): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L176
 .. _TableGenMain(argv[0], &LLVMTableGenMain): https://github.com/llvm-mirror/llvm/blob/d17f593e724ec962b0f488a9b9ffa03a320113a7/lib/TableGen/Main.cpp#L80
@@ -38,12 +42,10 @@ The major functions to invoke the DAGISel Backend are as follows:
 .. _RecordKeeper &Records): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/TableGen.cpp#L94
 .. _EmitDAGISel(RecordKeeper &RK,: https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/DAGISelEmitter.cpp#L169
 .. _raw_ostream &OS): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/DAGISelEmitter.cpp#L169
+.. _DAGISelEmitter(RecordKeeper &R): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/DAGISelEmitter.cpp#L27
+.. _CodeGenDAGPatterns(RecordKeeper &R): https://github.com/llvm-mirror/llvm/blob/7871309054746839709da56fa956ebf4b490a88f/utils/TableGen/CodeGenDAGPatterns.cpp#L2126
+
 {{{
-
-
----> EmitDAGISel(RecordKeeper &RK, raw_ostream &OS):utils/TableGen/DagISelEmitter.cpp:172 -- Calls DAGISelEmitter(RK).run(OS)
-----> DAGISelEmitter(RecordKeeper &R):utils/TableGen/DAGISelEmitter.cpp:27 -- Creates CodeGenDAGPatterns, other than that DAGISelEmitter is mostly a dummy class which has only 
-      the run function.
 -----> CodeGenDAGPatterns(...) -- This class calls a bunch of "Parse*" functions, which all call Records.getAllDerivedDefinitions from the Records object. The base patterns
        look like they get generated somewhere when the .td files are being parsed.
 ----> DAGISelEmitter::run(raw_ostream &OS):utils/TableGen/DAGISelEmitter.cpp:122 -- this is where the .inc file which completes methods for the class gets generated. The patterns 
