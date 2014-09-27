@@ -1,6 +1,10 @@
 # A Beginner's Guide to Fracture
 This document will give you a step-by-step overview of the process by which Fracture decompiles a binary. It will also provide links to the important files, functions, variables, etc. in each step for those wanting a deeper understanding.
 
+* [Step 1 - Important LLVM Classes](#step1)
+* [Step 2 - Initialization and Command Line Parsing](#step2)
+
+<a name="step1"></a>
 ## Step 1 - Important LLVM Classes
 #### Important Code:
 * [llvm/lib/MC/**MCInst.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/MC/MCInst.cpp)
@@ -29,6 +33,7 @@ In order to decompile into IR, Fracture must utilize some important LLVM classes
 * `Function`:
 * `Module`:
 
+<a name="step2"></a>
 ## Step 2 - Initialization and Command Line Parsing
 #### Important Code:
 * [tools/fracture-cl/**fcracture-cl.cpp**](https://github.com/draperlaboratory/fracture/blob/master/tools/fracture-cl/fracture-cl.cpp)
