@@ -6,7 +6,6 @@ This document will give you a step-by-step overview of the process by which Frac
 * [Step 2 - Initialization and Command Line Parsing](#step2)
 * [Step 3 - Disassembly](#step3)
 * [Step 4 - ?????](#step4)
-* Step 5 - Profit
 
 <a name="step1"></a>
 ## Step 1 - Important LLVM Classes
