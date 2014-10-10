@@ -1,29 +1,30 @@
 # *PAGE IN PROGRESS*
 
-# A Beginner's Guide to Fracture
 This document will give you a step-by-step overview of the process by which Fracture decompiles a binary. It will also provide links to the important files, functions, variables, etc. in each step for those wanting a deeper understanding.
 
 * [Step 1 - Important LLVM Classes](#step1)
 * [Step 2 - Initialization and Command Line Parsing](#step2)
 * [Step 3 - Disassembly](#step3)
+* [Step 4 - ?????](#step4)
+* Step 5 - Profit
 
 <a name="step1"></a>
 ## Step 1 - Important LLVM Classes
 #### Important Code:
-* [llvm/lib/MC/**MCInst.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/MC/MCInst.cpp)
- * [llvm/include/llvm/MC/**MCInst.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/MC/MCInst.h)
-* [llvm/lib/CodeGen/**MachineInstr.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/CodeGen/MachineInstr.cpp)
- * [llvm/inlcude/llvm/CodeGen/**MachineInstr.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/CodeGen/MachineInstr.h)
-* [llvm/lib/CodeGen/**MachineBasicBlock.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/CodeGen/MachineBasicBlock.cpp)
- * [llvm/include/llvm/CodeGen/**MachineBasicBlock.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/CodeGen/MachineBasicBlock.h)
-* [llvm/lib/CodeGen/**MachineFunction.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/CodeGen/MachineFunction.cpp)
- * [llvm/include/llvm/CodeGen/**MachineFunction.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/CodeGen/MachineFunction.h)
-* [llvm/lib/IR/**BasicBlock.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/IR/BasicBlock.cpp)
- * [llvm/include/llvm/IR/**BasicBlock.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/IR/BasicBlock.h)
-* [llvm/lib/IR/**Function.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/IR/Function.cpp)
- * [llvm/include/llvm/IR/**Function.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/IR/Function.h)
-* [llvm/lib/IR/**Module.cpp**](https://github.com/llvm-mirror/llvm/blob/master/lib/IR/Module.cpp)
- * [llvm/include/llvm/IR/**Module.h**](https://github.com/llvm-mirror/llvm/blob/master/include/llvm/IR/Module.h)
+* [llvm/lib/MC/**MCInst.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/MC/MCInst.cpp)
+ * [llvm/include/llvm/MC/**MCInst.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/MC/MCInst.h)
+* [llvm/lib/CodeGen/**MachineInstr.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/CodeGen/MachineInstr.cpp)
+ * [llvm/inlcude/llvm/CodeGen/**MachineInstr.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/CodeGen/MachineInstr.h)
+* [llvm/lib/CodeGen/**MachineBasicBlock.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/CodeGen/MachineBasicBlock.cpp)
+ * [llvm/include/llvm/CodeGen/**MachineBasicBlock.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/CodeGen/MachineBasicBlock.h)
+* [llvm/lib/CodeGen/**MachineFunction.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/CodeGen/MachineFunction.cpp)
+ * [llvm/include/llvm/CodeGen/**MachineFunction.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/CodeGen/MachineFunction.h)
+* [llvm/lib/IR/**BasicBlock.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/IR/BasicBlock.cpp)
+ * [llvm/include/llvm/IR/**BasicBlock.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/IR/BasicBlock.h)
+* [llvm/lib/IR/**Function.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/IR/Function.cpp)
+ * [llvm/include/llvm/IR/**Function.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/IR/Function.h)
+* [llvm/lib/IR/**Module.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/IR/Module.cpp)
+ * [llvm/include/llvm/IR/**Module.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/IR/Module.h)
 
 #### Description:
 In order to decompile into IR, Fracture must utilize some important LLVM classes. These classes are how LLVM represents code at various levels of abstraction. We will not go into much detail, but it is important to have a basic understanding of each. From lowest-level to highest-level they are as follows:
@@ -66,6 +67,8 @@ Now the main initialization phase is over. [`main`](https://github.com/draperlab
  * [disassemble()](https://github.com/draperlaboratory/fracture/blob/master/lib/CodeInv/Disassembler.cpp#L78)
  * [decodeBasicBlock()](https://github.com/draperlaboratory/fracture/blob/master/lib/CodeInv/Disassembler.cpp#L106)
  * [decodeInstruction()](https://github.com/draperlaboratory/fracture/blob/master/lib/CodeInv/Disassembler.cpp#L142)
+* [llvm/lib/MC/**MCDisassembler.cpp**](https://github.com/draperlaboratory/llvm/blob/master/lib/MC/MCDisassembler.cpp)
+ * [llvm/include/llvm/MC/**MCDisassembler.h**](https://github.com/draperlaboratory/llvm/blob/master/include/llvm/MC/MCDisassembler.h)
 
 #### Description:
 The first step in the trip from binary to IR is disassembly. Fracture disassembles one function at a time using [`disassemble`](https://github.com/draperlaboratory/fracture/blob/master/lib/CodeInv/Disassembler.cpp#L78). The [`Funtions`](https://github.com/draperlaboratory/fracture/blob/master/include/CodeInv/Disassembler.h#L175) member variable keeps track of all the functions that have been disassembled so far. If the current function has already been encountered, simply return it. If not, create an empty MachineFunction and add it to [`Funtions`](https://github.com/draperlaboratory/fracture/blob/master/include/CodeInv/Disassembler.h#L175).
@@ -79,5 +82,11 @@ Fracture then adds this MachineBasicBlock to the MachineFuntion that it created 
 Once that return is hit, you now have a complete, target-specific representation of an entire function stored in LLVM objects. This MachineFunction is returned and the disassembly process is complete.
 
 <a name="step4"></a>
-## Step 4 - Decompilation
+## Step 4 - Create the Machine DAG
 #### Important Code:
+
+<a name="step5"></a>
+## Step 5 - Create the IR DAG
+#### Important Code:
+
+#### Description:
