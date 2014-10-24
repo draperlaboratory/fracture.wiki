@@ -5,7 +5,7 @@ This document will give you a step-by-step overview of the process by which Frac
 * [Step 1 - Important LLVM Classes](#step1)
 * [Step 2 - Initialization and Command Line Parsing](#step2)
 * [Step 3 - Disassembly](#step3)
-* [Step 4 - ?????](#step4)
+* [Step 4 - Create the Machine DAG](#step4)
 
 <a name="step1"></a>
 ## Step 1 - Important LLVM Classes
@@ -81,11 +81,31 @@ Fracture then adds this MachineBasicBlock to the MachineFuntion that it created 
 Once that return is hit, you now have a complete, target-specific representation of an entire function stored in LLVM objects. This MachineFunction is returned and the disassembly process is complete.
 
 <a name="step4"></a>
-## Step 4 - Create the Machine DAG
+## Step 4 - What is a SelectionDAG?
 #### Important Code:
 
+#### Description:
+At this point we must delve a little deeper into one of the LLVM classes. Namely, the SelectionDAG. DAGs are Directed Acyclic Graphs. They look like [this](http://upload.wikimedia.org/wikipedia/commons/4/4b/Directed_acyclic_graph.svg). In LLVM, they look like this (should have a picture of a SelectionDAG here). A SelectionDAG is a representation of a basic block in LLVM. There a few different types of nodes in a SelectionDAG:
+ 1. Instruction nodes have a list of operands on the top, and result values on the bottom. The name of the instruction is in the middle. In Fracture, the operands will either be an immediate value, a value copied from a register, or the chain. The result values will always be the chain or a value to be copied to a register.
+ 2. *Register* nodes
+ 3. CopyFromReg
+ 4. CopyToReg
+ 5. Entry node
+ 6. Root node
+
+The chain represents the flow of control. Starting from the entry point (the top node of the graph), the chain can be followed all the way down to the root (the bottom node of the graph). This is the order in which the instructions must execute for the program to work correctly. The instructions that do not involve the chain can be executed in any order, as long as all of their operands have executed in the right order. 
+
 <a name="step5"></a>
-## Step 5 - Create the IR DAG
+## Step 5 - Create the Machine DAG
+#### Important Code:
+
+#### Description:
+Now that we have all of the target-dependent machine code for a function, the rest of Fracture's job is to convert to target-independent LLVM IR. To start this process, all of the MachineBasicBlocks in the MachineFunction must be transformed into SelectionDAGs. They will be target-specific SelectionDAGs, but we will be one step closer to IR.
+
+
+
+<a name="step6"></a>
+## Step 6 - Create the IR DAG
 #### Important Code:
 
 #### Description:
