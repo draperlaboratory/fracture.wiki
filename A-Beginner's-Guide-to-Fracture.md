@@ -5,7 +5,8 @@ This document will give you a step-by-step overview of the process by which Frac
 * [Step 1 - Important LLVM Classes](#step1)
 * [Step 2 - Initialization and Command Line Parsing](#step2)
 * [Step 3 - Disassembly](#step3)
-* [Step 4 - Create the Machine DAG](#step4)
+* [Step 4 - What is a SelectionDAG?](#step4)
+* [Step 5 - Create the Machine DAG](#step5)
 
 <a name="step1"></a>
 ## Step 1 - Important LLVM Classes
@@ -85,24 +86,26 @@ Once that return is hit, you now have a complete, target-specific representation
 #### Important Code:
 
 #### Description:
-At this point we must delve a little deeper into one of the LLVM classes. Namely, the SelectionDAG. DAGs are Directed Acyclic Graphs. They look like [this](http://upload.wikimedia.org/wikipedia/commons/4/4b/Directed_acyclic_graph.svg). In LLVM, they look like this (should have a picture of a SelectionDAG here). A SelectionDAG is a representation of a basic block in LLVM. There a few different types of nodes in a SelectionDAG:
- 1. Instruction nodes have a list of operands on the top, and result values on the bottom. The name of the instruction is in the middle. In Fracture, the operands will either be an immediate value, a value copied from a register, or the chain. The result values will always be the chain or a value to be copied to a register.
- 2. *Register* nodes
- 3. CopyFromReg
- 4. CopyToReg
- 5. Entry node
- 6. Root node
+At this point we must delve a little deeper into one of the LLVM classes. Namely, the SelectionDAG. DAGs are Directed Acyclic Graphs. They look like [this](http://upload.wikimedia.org/wikipedia/commons/4/4b/Directed_acyclic_graph.svg). In LLVM, they look like this (should have a picture of a SelectionDAG here). A SelectionDAG is a representation of a basic block in LLVM. It consists of SDNodes. There are a few relevant types of SDNodes used in a SelectionDAG:
+ 1. **Instruction** nodes have a list of operands on the top, and result values on the bottom. The name of the instruction is in the middle. In Fracture, the operands will either be an immediate value, a value copied from a register, or the chain. The result values will either be the chain or a value to be copied to a register. The idea is that the given instruction will be performed on the non-chain operands, and any return values will be placed in the non-chain results (to be copied to a register).
+ 2. **CopyFromReg** (**CFR**) nodes have two operands: the chain and a register. They have two results: a value and the chain. They denote that the value of the given register is being copied and placed into the result.
+ 3. **CopyToReg** (**C2R**) nodes have three operands: the chain, a register, and a value. They have one result: the chain. They denote that the value of the given register is being replaced with the value operand.
+ 4. **Register** nodes are only used by the CFR nodes and the C2R nodes. They indicate which register the operation is using. There is one register node for each individual register used in the SelectionDAG. If multiple CFRs and C2Rs use the same register, they will all point to the same node.
+ 5. The **EntryToken** node is the first node in the graph and represents the start of the basic block. There is only one EntryToken per SelectionDAG.
+ 6. The **GraphRoot** node is the last node in the graph and represents the end of the basic block. There is only one GraphRoot per SelectrionDAG.
 
-The chain represents the flow of control. Starting from the entry point (the top node of the graph), the chain can be followed all the way down to the root (the bottom node of the graph). This is the order in which the instructions must execute for the program to work correctly. The instructions that do not involve the chain can be executed in any order, as long as all of their operands have executed in the right order. 
+The chain represents the flow of control. Starting from the EntryToken, the chain can be followed all the way down to the GraphRoot. This is the order in which the instructions must execute for the program to work correctly. The instructions that do not involve the chain can be executed in any order, as long as all of their operands have executed in the right order.
+
+In LLVM, a SelectionDAG is built from IR code, and used to select the optimal target instructions to implement the IR (hence <i>Selection</i>DAG). In Fracture, the SelectionDAG will be built from the target instructions and used to generate IR.
 
 <a name="step5"></a>
 ## Step 5 - Create the Machine DAG
 #### Important Code:
 
 #### Description:
-Now that we have all of the target-dependent machine code for a function, the rest of Fracture's job is to convert to target-independent LLVM IR. To start this process, all of the MachineBasicBlocks in the MachineFunction must be transformed into SelectionDAGs. They will be target-specific SelectionDAGs, but we will be one step closer to IR.
+As you recall from step 3, we are now in possession of a well formed MachineFunction. This MachineFunction contains a list of MachineBasicBlocks. We must convert each of these MachineBasicBlocks into a SelectionDAG. To handle this conversion, there is an appropriately named function called `createDAGfromMachineBasicBlock`.
 
-
+How much detail should I go into here?
 
 <a name="step6"></a>
 ## Step 6 - Create the IR DAG
