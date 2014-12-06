@@ -29,12 +29,12 @@ This document will give you a step-by-step overview of the process by which Frac
 #### Description:
 In order to decompile into IR, Fracture must utilize some important LLVM classes. These classes are how LLVM represents code at various levels of abstraction. We will not go into much detail, but it is important to have a basic understanding of each. From lowest-level to highest-level they are as follows:
 
-* `MCInst`: Contains the target-specific opcode and operand list for a particular instruction. LLVM can convert an MCInst directly into machine code.
-* `MachineInstr`: Similar to the MCInst, contains the opcode and operand list for a particular instruction, and is target-specific. However, it contains additional information as well, such as an instruction descriptor which stores attributes of the instruction.
-* `MachineBasicBlock`: Contains a list of MachineInstr's.
-* `MachineFunction`: Contains a list of MachineBasicBlock's. Also contains all the target-specific information required to compile to that target.
-* `SDNode`: (SelectionDAG too? SDValue?) 
-* `BasicBlock`:
+* `MCInst`: Represents a single machine instruction. Contains the target-specific opcode and operand list for the instruction. LLVM can convert an MCInst directly into machine code.
+* `MachineInstr`: Represents a single machine instruction. Similar to the MCInst, contains the target-specific opcode and operand list for the instruction. However, it contains additional information as well, such as an instruction descriptor which stores attributes of the instruction.
+* `MachineBasicBlock`: Represents a basic block of machine instructions. The high level definition of a basic block is a segment of code with only one entry point and one exit point. For us, that means a basic block is sequence of instructions without any branches or jumps, except for the last instruction. The last instruction in a block can be a branch or jump. A MachineBasicBlock contains a list of MachineInstr's. In a well formed MachineBasicBlock, this list will conform to the rules of a basic block.
+* `MachineFunction`: Represents a function made up of machine instructions. Contains a list of MachineBasicBlock's. Also contains all the target-specific information required to compile to that target.
+* `SelectionDAG`: Graphical representation of a basic block. 
+* `BasicBlock`: Represents a basic block of IR instructions. See MachineBasicBlock for the definition of a basic block. 
 * `Function`:
 * `Module`:
 
